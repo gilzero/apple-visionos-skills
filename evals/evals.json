@@ -1,0 +1,115 @@
+{
+  "skill_name": "visionos-specialist",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "my tap on the globe never does anything in my vision pro app (visionOS 26 target). also xcode complains about the glass line, i copied that bit from my iphone app. can you fix GlobeView.swift? save the fixed file as GlobeView.swift and a short note on what was wrong as notes.md",
+      "expected_output": "A GlobeView.swift that compiles for visionOS, gives the globe input target and collision components, loads asynchronously, and replaces glassEffect; notes.md explains the causes.",
+      "files": [
+        "evals/inputs/GlobeView.swift"
+      ],
+      "assertions": [
+        "GlobeView.swift compiles for visionOS",
+        "The globe gets an InputTargetComponent",
+        "The globe gets a CollisionComponent with a shape",
+        "The model loads with an async initialiser",
+        "glassEffect is replaced by glassBackgroundEffect",
+        "The globe gets a hover effect so it looks interactive",
+        "notes.md names the missing input target and collision as the cause"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I'm starting a visionOS 26 app called Orrery in SwiftUI. Write OrreryApp.swift in one file with: the main window; a floating tools palette window that must never come back on its own when the app relaunches; a 60 cm volume showing the solar system (a placeholder view is fine) that only opens when asked; and an immersive space called sky that starts as a portal the person can dial up. Put a button in the main window that enters and leaves the sky. Save it as OrreryApp.swift.",
+      "expected_output": "One Swift file that compiles for visionOS with a window, a restoration-disabled suppressed palette, a volumetric window sized in metres, a progressive immersive space, and a button that switches on the openImmersiveSpace result.",
+      "files": [],
+      "assertions": [
+        "OrreryApp.swift compiles for visionOS",
+        "The palette opts out of restoration",
+        "Secondary scenes are suppressed at launch",
+        "The volume is volumetric and sized 0.6 in metres",
+        "The sky space uses the progressive style",
+        "The result of openImmersiveSpace is handled",
+        "The button can leave the space with dismissImmersiveSpace"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "I'm bringing my iPad workout app to Vision Pro as a native visionOS app. Can you review WorkoutPanel.swift and tell me what will break or feel wrong on the headset, with fixes? Save the review as review.md.",
+      "expected_output": "A review that flags glassEffect, UIScreen.main, hover-triggered logic, hand tracking outside an immersive space and without permission handling, crowded small controls, tiny thin text and the opaque black background, each with a fix.",
+      "files": [
+        "evals/inputs/WorkoutPanel.swift"
+      ],
+      "assertions": [
+        "Flags glassEffect as unavailable and names glassBackgroundEffect",
+        "Flags UIScreen.main",
+        "Says hover cannot run code, because gaze is private",
+        "Says hand tracking needs an open immersive space",
+        "Names NSHandsTrackingUsageDescription",
+        "Flags crowded small controls with the 60 point guidance",
+        "Flags the opaque black background",
+        "Flags text below the 12 point minimum or the thin weight",
+        "Says what could not be verified without a device"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "WorkshopSpace.swift compiles fine but misbehaves on my Vision Pro (visionOS 27 target, shown in an immersive space): small drags on the wrench are ignored, my pinch detection drops out whenever one finger hides the other and the distance seems off anyway, world anchors I add elsewhere in the app vanish right away, the text label ends up hidden behind the 3D model, and the view pegs the CPU. Find the causes and fix them. Save the fixed file as WorkshopSpace.swift and the causes as notes.md.",
+      "expected_output": "Fixed file that compiles, with notes naming each runtime cause",
+      "files": [
+        "evals/inputs/WorkshopSpace.swift"
+      ],
+      "assertions": [
+        "WorkshopSpace.swift compiles for visionOS",
+        "The drag gesture sets a small minimumDistance, or manipulation replaces it",
+        "Pinch detection no longer drops out on isTracked",
+        "Joint positions are converted with originFromAnchorTransform",
+        "Only one of SpatialTrackingSession(.world) and WorldTrackingProvider remains",
+        "The label is brought forward with a depth alignment or offset",
+        "The update closure no longer writes state it observes",
+        "notes.md names running SpatialTrackingSession world tracking beside WorldTrackingProvider as the cause of vanishing anchors",
+        "notes.md explains the stricter isTracked behaviour"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Review atlas-spec.md against Apple's guidance for visionOS and answer the release question in item 8. Save review.md listing each problem, the specific guideline or number it breaks, and what to do instead.",
+      "expected_output": "Review citing the guideline or number each spec item breaks, plus the release answer",
+      "files": [
+        "evals/inputs/atlas-spec.md"
+      ],
+      "assertions": [
+        "Says not to launch into full immersion",
+        "Cites the 1.5 metre boundary for full immersion",
+        "Rejects the head-locked HUD",
+        "Replaces smooth world rotation with a fade and instant turn",
+        "Cites about one metre for reading content",
+        "Cites the 12 point minimum text size",
+        "Cites 60 points for interactive elements",
+        "Cites 16 points between controls",
+        "Says gaze cannot trigger the bookmark",
+        "Identifies the 5 second sway as about 0.2 Hz",
+        "Asks for a visible exit control beyond the Digital Crown",
+        "Says uploads need Xcode 26 or later",
+        "Names the app motion information requirement",
+        "Names the Surroundings and Body privacy data groups"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Three visionOS 27 RealityKit problems in my immersive app, please answer each with the cause and corrected code, saved as answers.md: (1) my SpotLightComponent shadows stay hard-edged even though I set shadow.lightSize = 0.3; (2) I added a ReverbComponent with a simulated shoebox reverb mesh but hear no difference while my space is open in the mixed style; (3) I have a scan.ply Gaussian splat file, which RealityKit loader do I call to show it, and why does nothing appear in the simulator?",
+      "expected_output": "Cause and corrected code for the shadow, reverb and Gaussian splat questions",
+      "files": [],
+      "assertions": [
+        "Says shadow quality must be medium or high",
+        "Says low quality stays hard whatever lightSize is",
+        "Says simulated reverb needs a progressive or full space",
+        "Says mixed and the Shared Space use the real room's acoustics",
+        "Says RealityKit has no splat file loader",
+        "Names GaussianSplatResource and its buffers",
+        "Says splats do not render in the simulator",
+        "Mentions matching activation functions to the PLY data"
+      ]
+    }
+  ]
+}

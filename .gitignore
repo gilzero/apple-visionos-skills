@@ -1,0 +1,4 @@
+.eval-workspace/
+.DS_Store
+.env
+.env.local
