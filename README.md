@@ -73,3 +73,7 @@ python3 evals/grade.py .eval-workspace/iteration-2
 1. Run `scripts/sdk-lookup.sh` on the APIs a reference names and correct anything that moved.
 2. Recompile the code samples with `scripts/typecheck.sh`.
 3. Update the date and SDK version stated in `SKILL.md` and the reference headers.
+
+## Licence
+
+[MIT](LICENSE)

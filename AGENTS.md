@@ -31,5 +31,4 @@ The first confirms the installer still finds the skill. The second regrades save
 
 ## Not done yet
 
-- No licence file has been chosen.
 - Nothing has been verified on a physical Apple Vision Pro.
