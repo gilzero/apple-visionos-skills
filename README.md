@@ -26,6 +26,37 @@ Add `-g` to install for your user account instead of the current project, and `-
 
 The installer writes one copy to `.agents/skills/visionos-specialist`, which Codex, Antigravity, Cursor and Gemini CLI read directly, and links it into `.claude/skills` for Claude Code.
 
+## Example prompts
+
+The skill loads by itself when a request touches visionOS, so there is no command to type. Prompts like these use it:
+
+**Build**
+
+- "Scaffold a visionOS 26 app with a main window, a volume for a 3D model and a progressive immersive space, with a button that opens and closes the space."
+- "Add a toolbar ornament under this window and give the custom buttons a hover effect."
+- "Let people grab, rotate and resize this entity with their hands."
+
+**Debug**
+
+- "My entity in a `RealityView` ignores taps. Find out why and fix it."
+- "World anchors disappear right after I add them. What is causing it?"
+- "Hand tracking works in the simulator build but returns nothing on device."
+
+**Review and design**
+
+- "Review `WorkoutPanel.swift` before I ship it on Vision Pro. List each problem with its severity."
+- "Check this design spec against Apple's visionOS guidelines and give the number each item breaks."
+
+**Port and release**
+
+- "This iPad app runs as a compatible app on Vision Pro. What do I change to make it native?"
+- "What does App Store Connect ask for that is specific to visionOS?"
+
+**Check an API**
+
+- "Is `glassEffect` available on visionOS? Check the SDK."
+- "Which visionOS version added `ManipulationComponent`, and what does my code need for visionOS 2 users?"
+
 ## What the skill contains
 
 | Path | Purpose |
