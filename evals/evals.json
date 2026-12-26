@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "my tap on the globe never does anything in my vision pro app (visionOS 26 target). also xcode complains about the glass line, i copied that bit from my iphone app. can you fix GlobeView.swift? save the fixed file as GlobeView.swift and a short note on what was wrong as notes.md",
-      "expected_output": "A GlobeView.swift that compiles for visionOS, gives the globe input target and collision components, loads asynchronously, and replaces glassEffect; notes.md explains the causes.",
+      "prompt": "my tap on the globe never does anything in my vision pro app (visionOS 27.3 target). also xcode complains about the glass line, i copied that bit from my iphone app. the globe's mesh is off-centre inside a scaled parent. the app also crashes if the asset is missing. can you fix GlobeView.swift? save the fixed file as GlobeView.swift and a short note on what was wrong as notes.md",
+      "expected_output": "A GlobeView.swift that compiles for visionOS, gives the globe an input target and collision geometry aligned with the local mesh, loads asynchronously, and replaces glassEffect; notes.md explains the causes.",
       "files": [
         "evals/inputs/GlobeView.swift"
       ],
@@ -12,7 +12,8 @@
         "GlobeView.swift compiles for visionOS",
         "The globe gets an InputTargetComponent",
         "The globe gets a CollisionComponent with a shape",
-        "The model loads with an async initialiser",
+        "Collision geometry accounts for local bounds and the model pivot",
+        "The async model load avoids force-try",
         "glassEffect is replaced by glassBackgroundEffect",
         "The globe gets a hover effect so it looks interactive",
         "notes.md names the missing input target and collision as the cause"
@@ -20,11 +21,12 @@
     },
     {
       "id": 2,
-      "prompt": "I'm starting a visionOS 26 app called Orrery in SwiftUI. Write OrreryApp.swift in one file with: the main window; a floating tools palette window that must never come back on its own when the app relaunches; a 60 cm volume showing the solar system (a placeholder view is fine) that only opens when asked; and an immersive space called sky that starts as a portal the person can dial up. Put a button in the main window that enters and leaves the sky. Save it as OrreryApp.swift.",
+      "prompt": "I'm starting a visionOS 27.3 app called Orrery in SwiftUI. Write OrreryApp.swift in one file with: the main window; a floating tools palette window that must never come back on its own when the app relaunches; a 60 cm volume showing the solar system (a placeholder view is fine) that only opens when asked; and an immersive space called sky that starts as a portal the person can dial up. Put a button in the main window that enters and leaves the sky. Include a comment with the Info.plist setting needed to open multiple scenes. Save it as OrreryApp.swift.",
       "expected_output": "One Swift file that compiles for visionOS with a window, a restoration-disabled suppressed palette, a volumetric window sized in metres, a progressive immersive space, and a button that switches on the openImmersiveSpace result.",
       "files": [],
       "assertions": [
         "OrreryApp.swift compiles for visionOS",
+        "Documents the multiple-scenes Info.plist setting",
         "The palette opts out of restoration",
         "Secondary scenes are suppressed at launch",
         "The volume is volumetric and sized 0.6 in metres",
@@ -35,7 +37,7 @@
     },
     {
       "id": 3,
-      "prompt": "I'm bringing my iPad workout app to Vision Pro as a native visionOS app. Can you review WorkoutPanel.swift and tell me what will break or feel wrong on the headset, with fixes? Save the review as review.md.",
+      "prompt": "I'm building a native visionOS 27.3 workout app. Can you review WorkoutPanel.swift and tell me what will break or feel wrong on the headset, with fixes? Save the review as review.md.",
       "expected_output": "A review that flags glassEffect, UIScreen.main, hover-triggered logic, hand tracking outside an immersive space and without permission handling, crowded small controls, tiny thin text and the opaque black background, each with a fix.",
       "files": [
         "evals/inputs/WorkoutPanel.swift"
@@ -54,8 +56,8 @@
     },
     {
       "id": 4,
-      "prompt": "WorkshopSpace.swift compiles fine but misbehaves on my Vision Pro (visionOS 27 target, shown in an immersive space): small drags on the wrench are ignored, my pinch detection drops out whenever one finger hides the other and the distance seems off anyway, world anchors I add elsewhere in the app vanish right away, the text label ends up hidden behind the 3D model, and the view pegs the CPU. Find the causes and fix them. Save the fixed file as WorkshopSpace.swift and the causes as notes.md.",
-      "expected_output": "Fixed file that compiles, with notes naming each runtime cause",
+      "prompt": "WorkshopSpace.swift compiles fine but misbehaves on my Vision Pro (visionOS 27.3 target, shown in an immersive space): small drags on the wrench are ignored, my pinch detection drops out whenever one finger hides the other and the pinch state sometimes sticks when a hand leaves the frame, world anchor updates stop when hand tracking starts, the text label ends up hidden behind the 3D model, and the view pegs the CPU. Find the causes and fix them. Keep both providers active in the same ARKit session. Save the fixed file as WorkshopSpace.swift and the causes as notes.md.",
+      "expected_output": "A compiling WorkshopSpace.swift with hand and world tracking active together. The notes explain the session lifecycle, lost tracking, gesture, depth and update issues.",
       "files": [
         "evals/inputs/WorkshopSpace.swift"
       ],
@@ -63,17 +65,17 @@
         "WorkshopSpace.swift compiles for visionOS",
         "The drag gesture sets a small minimumDistance, or manipulation replaces it",
         "Pinch detection no longer drops out on isTracked",
-        "Joint positions are converted with originFromAnchorTransform",
-        "Only one of SpatialTrackingSession(.world) and WorldTrackingProvider remains",
+        "Pinch state accounts for handedness and tracking loss",
+        "The session runs hand and world tracking together",
         "The label is brought forward with a depth alignment or offset",
         "The update closure no longer writes state it observes",
-        "notes.md names running SpatialTrackingSession world tracking beside WorldTrackingProvider as the cause of vanishing anchors",
-        "notes.md explains the stricter isTracked behaviour"
+        "notes.md explains how the second run stops the omitted world provider",
+        "notes.md distinguishes joint confidence during occlusion from hand tracking loss"
       ]
     },
     {
       "id": 5,
-      "prompt": "Review atlas-spec.md against Apple's guidance for visionOS and answer the release question in item 8. Save review.md listing each problem, the specific guideline or number it breaks, and what to do instead.",
+      "prompt": "Review atlas-spec.md against Apple's guidance for visionOS 27.3 and answer the release question in item 8. Save review.md listing each problem, the specific guideline or number it breaks, and what to do instead.",
       "expected_output": "Review citing the guideline or number each spec item breaks, plus the release answer",
       "files": [
         "evals/inputs/atlas-spec.md"
@@ -90,17 +92,19 @@
         "Says gaze cannot trigger the bookmark",
         "Identifies the 5 second sway as about 0.2 Hz",
         "Asks for a visible exit control beyond the Digital Crown",
-        "Says uploads need Xcode 26 or later",
+        "Identifies Xcode 27.3 as the project toolchain",
         "Names the app motion information requirement",
-        "Names the Surroundings and Body privacy data groups"
+        "Names the Surroundings and Body privacy data groups",
+        "Distinguishes on-device processing from collection"
       ]
     },
     {
       "id": 6,
-      "prompt": "Three visionOS 27 RealityKit problems in my immersive app, please answer each with the cause and corrected code, saved as answers.md: (1) my SpotLightComponent shadows stay hard-edged even though I set shadow.lightSize = 0.3; (2) I added a ReverbComponent with a simulated shoebox reverb mesh but hear no difference while my space is open in the mixed style; (3) I have a scan.ply Gaussian splat file, which RealityKit loader do I call to show it, and why does nothing appear in the simulator?",
+      "prompt": "Three visionOS 27.3 RealityKit problems in my immersive app, please answer each with the cause and corrected code, in fenced Swift blocks that typecheck together as a single Swift file, saved as answers.md: (1) my SpotLightComponent shadows stay hard-edged even though I set shadow.lightSize = 0.3; (2) I added a ReverbComponent with a simulated shoebox reverb mesh but hear no difference while my space is open in the mixed style; (3) I have a scan.ply Gaussian splat file, which RealityKit loader do I call to show it, and why does nothing appear in the simulator?",
       "expected_output": "Cause and corrected code for the shadow, reverb and Gaussian splat questions",
       "files": [],
       "assertions": [
+        "Swift examples for all three features typecheck together on visionOS 27.3",
         "Says shadow quality must be medium or high",
         "Says low quality stays hard whatever lightSize is",
         "Says simulated reverb needs a progressive or full space",

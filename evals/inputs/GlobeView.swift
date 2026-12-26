@@ -7,7 +7,7 @@ struct GlobeView: View {
 
     var body: some View {
         RealityView { content in
-            let globe = try! Entity.load(named: "Globe")
+            let globe = try! await Entity(named: "Globe")
             globe.position = [0, 0, 0]
             content.add(globe)
             self.globe = globe

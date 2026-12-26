@@ -1,6 +1,6 @@
 # Reviewing visionOS code
 
-Work through the groups in order. They are sorted by how badly a miss hurts the person using the app: things that do not respond, then crashes and refusals, then discomfort, then polish. Each item names what to search for. Details and fixes are in the reference named at the end of the line.
+Prioritise findings by user impact. Use the linked references for fixes and validation.
 
 ## Report format
 
@@ -15,30 +15,28 @@ Fix: the corrected code.
 
 Severities: **breaks** (input dead, crash, wrong scene, will not compile for the target), **rejects** (App Review or upload failure), **discomfort** (motion, ergonomics, legibility), **polish**.
 
-Finish with what you could not check from the code alone (anything listed under "Only a device shows" in [porting-and-release.md](porting-and-release.md)), so nobody reads silence as a pass.
+Finish with what compiled, what ran and what still needs [a physical device](build-and-release.md).
 
 ## 1. Things that will not respond
 
-- [ ] Every entity targeted by a gesture, hover or manipulation has both `InputTargetComponent` and `CollisionComponent` with a shape, on itself or a descendant. Search: `targetedToAnyEntity`, `targetedToEntity`, `GestureComponent`. → realitykit.md
-- [ ] `DragGesture` on entities sets a small `minimumDistance`. → realitykit.md
+- [ ] An enabled `InputTargetComponent` covers each interactive entity. Collision shapes on the target or its descendants match the model in local space, including offsets, scale and rotation. Search: `targetedToAnyEntity`, `targetedToEntity`, `GestureComponent`. → realitykit.md
+- [ ] Entity drags respond at the intended distance without stealing taps. Check the gesture threshold, coordinate conversion and initial grab offset. → realitykit.md
 - [ ] A view that should take game controller input has `.handlesGameControllerEvents(matching:)`. → arkit-and-input.md
 - [ ] No logic depends on hover or gaze. Search: `onHover`, `onContinuousHover`, hover closures with side effects. → spatial-ui.md
-- [ ] ARKit providers run only after `openImmersiveSpace` returned `.opened`. → arkit-and-input.md
+- [ ] Hand and world tracking run in a Full Space. Allow focused accessory tracking and entitled main camera access in Shared Space. Clear per-hand state on removal, loss or interruption. → arkit-and-input.md
 - [ ] Custom components and systems are registered before scenes load. Search: `: Component`, `: System`, `registerComponent`, `registerSystem`. → realitykit.md
 
 ## 2. Crashes, hangs and wrong scenes
 
-- [ ] Each ARKit capability used has its `Info.plist` usage string. → arkit-and-input.md
+- [ ] Each provider requiring authorization has its matching purpose string. World tracking alone needs none. → arkit-and-input.md
 - [ ] `isSupported` is checked before running a provider, and denial has a fallback. → arkit-and-input.md
-- [ ] No observed entity state is written in a `RealityView` `update` closure. Search: `.observable` and `update:`. → realitykit.md
-- [ ] Assets load with async initialisers. Search: `try Entity.load(`, `Entity.loadModel(`, `try! Entity(`. → realitykit.md
-- [ ] The result of `openImmersiveSpace` is switched on, and only one space is open at a time. → scenes.md
-- [ ] The launch scene's type matches `UIApplicationPreferredDefaultSceneSessionRole`. → scenes.md
-- [ ] Transient and secondary scenes opt out of restoration and launch. Search: `WindowGroup(id:`, `Window(`. → scenes.md
-- [ ] APIs newer than the deployment target sit behind `#available`. → whats-new.md
-- [ ] No API that is unavailable on visionOS: `glassEffect`, `ARView`, `ARSession`, `CustomMaterial`, `UIScreen`. Run `scripts/typecheck.sh` on the file to find these for certain. → whats-new.md
-- [ ] UIKit apps use the scene life cycle (required by the visionOS 27 SDK). → porting-and-release.md
-- [ ] `SpatialTrackingSession` with `.world` and `WorldTrackingProvider` are not both running. → realitykit.md
+- [ ] No `RealityView` update feeds changes back into its own observed inputs. Check captures of state assigned in `make`. Search: `.observable` and `update:`. → realitykit.md
+- [ ] Assets load asynchronously. Failure leaves the view in a usable state. → realitykit.md
+- [ ] The app handles all `openImmersiveSpace` outcomes, blocks overlapping transitions and resets on external dismissal. → scenes.md
+- [ ] Multi-scene apps enable `UIApplicationSupportsMultipleScenes` inside `UIApplicationSceneManifest`. The launch scene matches `UIApplicationPreferredDefaultSceneSessionRole`. → scenes.md
+- [ ] Transient scenes opt out of restoration and launch. Check whether each secondary scene should persist. Search: `WindowGroup(id:`, `Window(`. → scenes.md
+- [ ] Build the native target with its declared deployment target. Verify SDK availability and remove redundant version checks. → build-and-release.md
+- [ ] Every call to `ARKitSession.run` includes all providers that must stay active. Recreate stopped providers before starting again. → arkit-and-input.md
 
 ## 3. Comfort and ergonomics
 
@@ -68,6 +66,7 @@ Finish with what you could not check from the code alone (anything listed under 
 
 ## 6. Release
 
-- [ ] Built with Xcode 26 or later; motion information and privacy labels (Surroundings, Body) are filled in. → porting-and-release.md
-- [ ] `PrivacyInfo.xcprivacy` is present and `ITSAppUsesNonExemptEncryption` is set. → porting-and-release.md
-- [ ] The icon is layered. → porting-and-release.md
+- [ ] Confirm the archive meets current upload requirements. Complete app motion information. → build-and-release.md
+- [ ] Verify privacy labels against collection by the app and partners. On-device tracking alone requires no Surroundings or Body disclosure. → build-and-release.md
+- [ ] Check `PrivacyInfo.xcprivacy`, applicable SDK manifests and the accuracy of `ITSAppUsesNonExemptEncryption`. → build-and-release.md
+- [ ] The icon is layered. → build-and-release.md

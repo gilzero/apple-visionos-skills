@@ -1,96 +1,34 @@
-# ARKit, hand tracking and input on visionOS
+# ARKit and spatial input on visionOS
 
-Signatures checked against the visionOS 27.3 SDK. Behaviour from Apple's "Setting up access to ARKit data", "Adopting best practices for privacy and user preferences", the ARKit in visionOS index, WWDC24 session 10094, WWDC25 session 289, WWDC26 session 283 and the visionOS 26 release notes.
+Use system gestures first. For custom manipulation, try `.manipulable()` or `ManipulationComponent`. Use `SpatialEventGesture` for simultaneous spatial events. Only request joint data for features that need a skeleton, and provide an alternative to custom gestures.
 
-ARKit on visionOS shares a name with ARKit on iOS and almost nothing else. There is no `ARSession`, `ARView`, `ARSCNView` or `ARWorldTrackingConfiguration`. Code written for iPhone will not compile, and visionOS cannot show a window that contains an ARKit view.
+## 1. Choose the provider, space and permission together
 
-## Contents
-
-1. Choose the lightest input that works
-2. What an app can and cannot sense
-3. Permissions
-4. `ARKitSession` and data providers
-5. Hand tracking
-6. World anchors, planes and the scene mesh
-7. `ARKitSession` or `SpatialTrackingSession`
-8. Object tracking
-9. Spatial accessories and game controllers
-10. Renamed and deprecated ARKit API
-
-## 1. Choose the lightest input that works
-
-| Level | API | Works in | Needs permission |
+| Feature | Where it works | Info.plist usage key | Authorization |
 |---|---|---|---|
-| System gestures: tap, long press, drag, magnify, rotate | SwiftUI gestures, `.targetedToAnyEntity()` | Everywhere | No |
-| Built-in manipulation | `.manipulable()`, `ManipulationComponent` | Everywhere | No |
-| Raw touches from both hands | `SpatialEventGesture` | Everywhere | No |
-| Hand skeleton, custom gestures | `HandTrackingProvider` | Immersive space only | Yes |
-| Tracked controller or stylus | Game Controller plus `.accessory` anchors | Everywhere | Yes |
+| System gestures, built-in manipulation | Shared or Full Space | None | None |
+| `AccessoryTrackingProvider`, tracked stylus or controller | Focused app in Shared or Full Space | `NSAccessoryTrackingUsageDescription` | `.accessoryTracking` |
+| `HandTrackingProvider`, hand joints | Full Space | `NSHandsTrackingUsageDescription` | `.handTracking` |
+| Plane detection, image tracking, scene reconstruction | Full Space | `NSWorldSensingUsageDescription` | `.worldSensing` |
+| `WorldTrackingProvider`, device pose and persistent anchors | Full Space | None | None |
+| `CameraFrameProvider`, main camera | Shared or Full Space with enterprise access | `NSMainCameraUsageDescription` | `.cameraAccess` |
 
-Start at the top. System gestures work with eyes and a pinch, with direct touch, with a trackpad and with accessibility features, all for free. Custom hand gestures exclude people who cannot make them and need a Full Space, so Apple advises using them sparingly and always offering another way.
+A mixed immersive space counts as a Full Space. World tracking and world sensing have different permissions. Query each provider's static `requiredAuthorizations`, including when combining capabilities. Explain the benefit in every required usage string. Missing keys can prevent access or terminate the app.
 
-The system reports at most two simultaneous touches, one for each hand. Recognisers that need three or more must be redesigned.
+Apps receive gesture events. The system keeps raw gaze private. `VisualFidelityProvider` can validate device fit and a configured field of view. Its `FieldOfViewAnchor` describes the specified boundary, not where someone is looking.
 
-## 2. What an app can and cannot sense
+Main camera access requires the `com.apple.developer.arkit.main-camera-access.allow` entitlement and enterprise licence. Check eligibility separately for each enterprise API.
 
-| Data | Available to apps |
-|---|---|
-| Where the person is looking | Never. The app learns only that a tap happened |
-| Raw camera frames | Only with an enterprise entitlement (below) |
-| Hand joints | In an immersive space, with permission |
-| Planes, scene mesh, images, rooms | In an immersive space, with permission |
-| Device pose, world anchors | In an immersive space, no permission |
-| The person's field of view | Never |
+Sources include [ARKit access](https://developer.apple.com/documentation/visionos/setting-up-access-to-arkit-data), [spatial accessories in Shared Space](https://developer.apple.com/videos/play/wwdc2025/289/), [main camera requirements](https://developer.apple.com/documentation/visionos/accessing-the-main-camera) and [visual fidelity](https://developer.apple.com/documentation/arkit/visualfidelityprovider).
 
-Design around these limits. Features such as "select what I am looking at without pinching" or "record what the user sees" are not possible in an App Store app.
+## 2. Manage the session
 
-Main camera access needs the `com.apple.developer.arkit.main-camera-access.allow` entitlement, `NSMainCameraUsageDescription` and an enterprise licence file. Apple documents it as part of the enterprise APIs.
+- Check `isSupported` before creating the provider. Bind Full Space providers to the immersive content's lifetime. Use its `.task` or start after a successful open. Accessory tracking can start in a focused volume.
+- Request permission at the point of use. On denial keep the standard controls working. Request only what each mode needs and avoid repeating a denied request.
+- Pass the full set of active providers to `session.run`. A subsequent call stops omitted providers. Construct fresh providers after a stop. Passing an unsupported, stopped or already-owned provider can throw or assert.
+- Consume each provider's updates separately. Monitor `session.events` for authorization changes, pauses and failures. Clear interaction state on tracking loss and stop the session on exit.
 
-## 3. Permissions
-
-| Feature | `Info.plist` key | Authorization type |
-|---|---|---|
-| Hand tracking | `NSHandsTrackingUsageDescription` | `.handTracking` |
-| Plane detection, scene reconstruction, image tracking, surface classification | `NSWorldSensingUsageDescription` | `.worldSensing` |
-| Spatial accessory tracking | `NSAccessoryTrackingUsageDescription` | `.accessoryTracking` |
-| Main camera (enterprise) | `NSMainCameraUsageDescription` | `.cameraAccess` |
-| World tracking: device pose, world anchors | none | none |
-
-For any other provider, ask it: every provider has a static `requiredAuthorizations`.
-
-Without the usage string the request cannot succeed, and the system may terminate the app. The person can refuse, and can revoke later in Settings, so handle `.denied` with a working fallback and do not ask again in a loop. Write usage strings that say what the feature does for the person.
-
-## 4. `ARKitSession` and data providers
-
-Each capability is a separate provider. Run the ones you need on one session, after the immersive space is open.
-
-```swift
-@MainActor
-final class TrackingModel {
-    private let session = ARKitSession()
-    private let hands = HandTrackingProvider()
-    private let planes = PlaneDetectionProvider(alignments: [.horizontal])
-
-    func start() async {
-        guard HandTrackingProvider.isSupported, PlaneDetectionProvider.isSupported else { return }
-
-        let needed = HandTrackingProvider.requiredAuthorizations + PlaneDetectionProvider.requiredAuthorizations
-        let status = await session.requestAuthorization(for: needed)
-        guard status.values.allSatisfy({ $0 == .allowed }) else { return }
-
-        do {
-            try await session.run([hands, planes])
-        } catch {
-            logger.error("ARKit session failed: \(error)")
-        }
-    }
-}
-```
-
-- Check `isSupported` first. Most providers are unsupported in the simulator, and calling `run` with one throws.
-- Call `run` only after `openImmersiveSpace` returns `.opened`. Earlier, no data arrives.
-- Watch `session.events` for `.authorizationChanged` and `.dataProviderStateChanged`, and stop depending on a provider that stops. From visionOS 26 providers change state individually, so the second event fires more often.
-- Read updates from each provider's `anchorUpdates` async sequence in its own task.
+See [ARKitSession.run](https://developer.apple.com/documentation/arkit/arkitsession/run(_:)) and the [ARKit provider index](https://developer.apple.com/documentation/arkit/arkit-in-visionos).
 
 | Provider | Gives you |
 |---|---|
@@ -105,37 +43,83 @@ final class TrackingModel {
 | `BarcodeDetectionProvider`, `CameraFrameProvider`, `CameraRegionProvider` | Enterprise camera features |
 | `EnvironmentLightEstimationProvider`, `StereoPropertiesProvider`, `SharedCoordinateSpaceProvider`, `VisualFidelityProvider` | Lighting, optics, shared spaces between nearby people, display fit |
 
-## 5. Hand tracking
+## 3. Detect a pinch
+
+Own one tracker per immersive scene in `@State`. Call `try await tracker.run()` from a single scene task, handle its errors in the view and fall back to a button. Each run owns fresh session resources. The threshold here is an example to tune on hardware.
 
 ```swift
-for await update in hands.anchorUpdates {
-    let anchor = update.anchor
-    guard let skeleton = anchor.handSkeleton else { continue }
+import ARKit
+import RealityKit
+import SwiftUI
 
-    let thumb = skeleton.joint(.thumbTip)
-    let index = skeleton.joint(.indexFingerTip)
-    let thumbInWorld = anchor.originFromAnchorTransform * thumb.anchorFromJointTransform
-    let indexInWorld = anchor.originFromAnchorTransform * index.anchorFromJointTransform
-    let distance = simd_distance(thumbInWorld.columns.3.xyz, indexInWorld.columns.3.xyz)
-    isPinching[anchor.chirality] = distance < 0.02
+@MainActor
+@Observable
+final class PinchTracker {
+    enum Failure: Error { case unsupported, denied }
+    private(set) var pinching: Set<HandAnchor.Chirality> = []
+
+    func run() async throws {
+        guard HandTrackingProvider.isSupported else { throw Failure.unsupported }
+        let session = ARKitSession()
+        let status = await session.requestAuthorization(for: HandTrackingProvider.requiredAuthorizations)
+        guard status[.handTracking] == .allowed else { throw Failure.denied }
+        try Task.checkCancellation()
+
+        let hands = HandTrackingProvider()
+        try await session.run([hands])
+        let monitor = Task {
+            for await event in session.events {
+                switch event {
+                case .authorizationChanged(.handTracking, .denied):
+                    pinching.removeAll()
+                    session.stop()
+                    return
+                case .dataProviderStateChanged(_, let state, _) where state != .running:
+                    pinching.removeAll()
+                default: break
+                }
+            }
+        }
+        defer {
+            monitor.cancel()
+            session.stop()
+            pinching.removeAll()
+        }
+
+        for await update in hands.anchorUpdates {
+            try Task.checkCancellation()
+            let hand = update.anchor
+            guard update.event != .removed, hand.isTracked,
+                  let skeleton = hand.handSkeleton else {
+                pinching.remove(hand.chirality)
+                continue
+            }
+            let thumb = skeleton.joint(.thumbTip).anchorFromJointTransform.columns.3
+            let index = skeleton.joint(.indexFingerTip).anchorFromJointTransform.columns.3
+            let active = simd_distance(thumb, index) < 0.02
+            guard active != pinching.contains(hand.chirality) else { continue }
+            if active {
+                pinching.insert(hand.chirality)
+            } else {
+                pinching.remove(hand.chirality)
+            }
+        }
+    }
 }
 ```
 
-(`xyz` is a small extension that drops the w component; simd has no built-in one.)
+- A rigid hand transform preserves the distance between two fingertips of the same hand. Both homogeneous position columns have w = 1. Compare them directly. To compare hands or place an object in the world, use `hand.originFromAnchorTransform * joint.anchorFromJointTransform`.
+- A whole hand can leave tracking. An individual joint's `isTracked` can also become false during ordinary occlusion even when a usable estimate exists. [Apple recommends checking joint confidence](https://developer.apple.com/documentation/arkit/handskeleton/joint/istracked) only for high-accuracy tasks. A fingertip confidence gate can break the pinch itself.
+- Use `hands.handAnchors(at:)` for display-time prediction. To attach content without reading joint data, use `AnchorEntity(.hand(...))`. Fade virtual hands when tracking stops.
 
-- A joint's world transform is `originFromAnchorTransform * anchorFromJointTransform`. Forgetting the first factor gives positions relative to the wrist. Distances between joints of the same hand come out the same either way; the factor matters when comparing across hands or against world content.
-- From visionOS 26, `joint.isTracked` is stricter and can be `false` in poor light or when a finger is hidden, while ARKit still supplies a plausible transform. Apple advises checking it only when you need high accuracy. Gating a custom gesture on it makes the gesture drop out whenever one finger covers another.
-- For per-frame rendering, `hands.handAnchors(at:)` returns poses predicted for a display time, which reduces lag.
-- To attach content to a hand without reading joints, use `AnchorEntity(.hand(...))` instead. It needs no permission.
-- If you replace the person's hands with virtual ones and tracking stops, fade the virtual hands out so the real ones show.
-
-## 6. World anchors, planes and the scene mesh
+## 4. World anchors, planes and the scene mesh
 
 - `WorldAnchor` positions persist across launches in the same room. Store the anchor's `id` with your own data and match it up again when `anchorUpdates` delivers it. Call `removeAnchor` for anchors you no longer need; there is a limit.
 - `queryDeviceAnchor(atTimestamp: CACurrentMediaTime())` gives the headset pose. Use it to place content in front of the person once, not to lock content to the head.
+- Use `PlaneAnchor.surfaceClassification` for detected planes and `RoomAnchor.geometries(classifiedAs:)` to filter room geometry by `SurfaceClassification`. Check the SDK declaration on the specific anchor type.
 - Scene mesh anchors become collision shapes with `ShapeResource.generateStaticMesh(from:)`. If you only need the room to collide, `SpatialTrackingSession` with `sceneUnderstanding: [.collision, .physics]` does it without ARKit code.
 
-## 7. `ARKitSession` or `SpatialTrackingSession`
+## 5. `ARKitSession` or `SpatialTrackingSession`
 
 | Use `SpatialTrackingSession` (RealityKit) when | Use `ARKitSession` when |
 |---|---|
@@ -143,57 +127,38 @@ for await update in hands.anchorUpdates {
 | You want the room in physics and collision | You manage persistent world anchors |
 | Less code matters more than control | You need a provider RealityKit does not wrap |
 
-Do not run both for world tracking at once: a report on the visionOS 27 beta, answered by an Apple engineer, says world anchors get removed.
+When anchor updates stop, inspect each call to [`ARKitSession.run(_:)`](https://developer.apple.com/documentation/arkit/arkitsession/run(_:)). Running `[world]` and then `[hands]` on the same session stops the world provider. Pass `[world, hands]` together to keep both running. A stopped provider ends updates and does not imply that saved anchors were deleted.
 
-## 8. Object tracking
+## 6. Object tracking
 
-- Reference objects are trained in Create ML from a USDZ model and bundled as `.referenceobject` files (visionOS 2).
-- visionOS 27 tracks objects in motion, including handheld ones. Enable it per object before starting the session:
-
-```swift
-var configuration = ReferenceObject.Configuration()
-configuration.highFrameRateTrackingEnabled = true
-let object = try await ReferenceObject(from: url, configuration: configuration)
-```
-
-- It is a runtime setting, so existing reference objects work. The new "extended" Create ML training mode improves handheld tracking and takes much longer to train.
-- `coordinateSpace(correction: .rendered)` gives a pose adjusted so virtual content lines up visually with the object; `.none` gives the uncorrected metric pose for measuring.
-- `ObjectTrackingProvider.TrackingConfiguration`'s `movingObjectTrackingRate` and `stationaryObjectTrackingRate` are deprecated in 27 in favour of the setting above.
-
-## 9. Spatial accessories and game controllers
-
-**Game controllers** (Xbox, DualSense and others) work in every space through the Game Controller framework. From visionOS 2 the view that should receive input must opt in:
+Train a USDZ model in Create ML and bundle the resulting `.referenceobject` file. For handheld or fast-moving objects, opt in when loading the reference. Higher update rates consume more power.
 
 ```swift
-RealityView { content in ... }
-    .handlesGameControllerEvents(matching: .gamepad)
+func movingObject(at url: URL) async throws -> ReferenceObject {
+    var configuration = ReferenceObject.Configuration()
+    configuration.highFrameRateTrackingEnabled = true
+    return try await ReferenceObject(from: url, configuration: configuration)
+}
 ```
 
-Without it, controller input drives the system interface. If the game cannot be played without a controller, declare `GCRequiresControllerUserInteraction` in `Info.plist`, which adds a badge to the App Store page.
+Use `coordinateSpace(correction: .rendered)` for visual alignment and `.none` for the metric pose. Extended training can improve handheld tracking. See [Apple’s object tracking sample](https://developer.apple.com/documentation/visionos/exploring_object_tracking_with_arkit).
 
-**Tracked accessories** (visionOS 26): PlayStation VR2 Sense controllers and Logitech Muse. They work in the Shared Space as well as in immersive spaces.
+## 7. Spatial accessories and game controllers
 
-1. Add the Game Controller capability with the Spatial Gamepad profile (`GCSupportedGameControllers` with a `SpatialGamepad` entry) and `NSAccessoryTrackingUsageDescription`.
-2. Discover devices with `GCController` and `GCStylus`. Check `productCategory` for a spatial controller or stylus first, because not every controller supports tracking.
-3. Anchor content with RealityKit, or read poses with ARKit:
+Opt the receiving view into gamepad events with `.handlesGameControllerEvents(matching: .gamepad)`. Otherwise input can drive the system interface. Use `GCRequiresControllerUserInteraction` only for a game that requires a controller.
+
+For PlayStation VR2 Sense or Logitech Muse, add Game Controller → Spatial Gamepad and the accessory usage string. Discover `GCController` and `GCStylus`, including connection and disconnection events. Confirm the product category supports tracking. Select the appropriate named location on the device instead of assuming the first location represents the tip.
+
+For a visual marker that should attach when a stylus connects, use [deferred accessory anchoring](https://developer.apple.com/documentation/realitykit/anchoringcomponent/accessoryanchoringsource/init(type:location:)). The source requests the tip. An unsupported location falls back to the device origin, so verify the reported location before making precision measurements.
 
 ```swift
-let source = try await AnchoringComponent.AccessoryAnchoringSource(device: controller)
-guard let grip = source.accessoryLocations.first else { return }
-let anchor = AnchorEntity(.accessory(from: source, location: grip), trackingMode: .predicted)
+@MainActor
+func stylusMarker() -> AnchorEntity {
+    let source = AnchoringComponent.AccessoryAnchoringSource(type: .stylus, location: "tip")
+    return AnchorEntity(.accessory(from: source, location: .origin), trackingMode: .continuous)
+}
 ```
 
-- `.predicted` has less lag and can overshoot on jerky motion. `.continuous` is more accurate and slightly behind.
-- Only the focused, authorised app receives accessory motion.
-- With `AccessoryTrackingProvider`, connecting or disconnecting a device used to mean running the session again. visionOS 27 adds `updateAccessories(_:)` to swap them in place.
-- visionOS 27 supports custom third-party accessories, registered through an accessory description file declared as a type in `Info.plist`.
-
-## 10. Renamed and deprecated ARKit API
-
-| Old | Replacement | Since |
-|---|---|---|
-| `PlaneAnchor.classification`, `PlaneAnchor.Classification` | `surfaceClassification`, `SurfaceClassification` | 26 |
-| `MeshAnchor.MeshClassification`, `geometries(of:)` | `SurfaceClassification`, `geometries(classifiedAs:)` | 26 |
-| Camera frame sample `pixelBuffer` | `buffer` | 26 |
-| `NSEnterpriseMCAMUsageDescription` | `NSMainCameraUsageDescription` | 26 |
-| `movingObjectTrackingRate`, `stationaryObjectTrackingRate` | `ReferenceObject.Configuration.highFrameRateTrackingEnabled` | 27 |
+- Use `.continuous` for accuracy or `.predicted` for lower rendering latency. Prediction can overshoot sudden motion. Pause interactions on focus loss.
+- For readable RealityKit poses, run `SpatialTrackingSession` with `.accessory`. For direct ARKit updates, use `AccessoryTrackingProvider` and `try await provider.updateAccessories(accessories)` when devices change.
+- For custom accessories, check the [WWDC26 visionOS guide](https://developer.apple.com/wwdc26/guides/visionos/) and the accessory description file requirements.

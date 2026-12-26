@@ -9,7 +9,6 @@ struct WorkshopSpace: View {
     private let arSession = ARKitSession()
     private let hands = HandTrackingProvider()
     private let world = WorldTrackingProvider()
-    private let tracking = SpatialTrackingSession()
 
     var body: some View {
         VStack {
@@ -37,8 +36,8 @@ struct WorkshopSpace: View {
                 }
         )
         .task {
-            _ = await tracking.run(SpatialTrackingSession.Configuration(tracking: [.world, .hand]))
-            try? await arSession.run([hands, world])
+            try? await arSession.run([world])
+            try? await arSession.run([hands])
             for await update in hands.anchorUpdates {
                 guard let skeleton = update.anchor.handSkeleton else { continue }
                 let thumb = skeleton.joint(.thumbTip)

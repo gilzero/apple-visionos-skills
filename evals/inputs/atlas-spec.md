@@ -7,4 +7,4 @@
 5. **Toolbar.** Six 44 pt square buttons, 8 pt apart, along the bottom of the notes panel. Looking at the "bookmark" button for one second bookmarks the page.
 6. **Ambient motion.** A large rope bridge sways side to side across the whole view, one full swing every 5 seconds, for atmosphere.
 7. **Exit.** People leave the canyon by pressing the Digital Crown.
-8. **Release.** We plan to archive with Xcode 16.4 (visionOS 2 SDK), since that is what CI has. Is there anything App Store Connect will ask for that is specific to visionOS?
+8. **Release.** Our deployment target is visionOS 27.3. Which Xcode should CI use? Which visionOS motion and privacy items does App Store Connect ask about? All hand and room data stays on the device, including in third-party code.

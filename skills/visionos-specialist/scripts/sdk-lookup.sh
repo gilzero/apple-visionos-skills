@@ -1,26 +1,22 @@
 #!/bin/bash
 # @file: sdk-lookup.sh
-# @desc: look up declarations in installed visionOS SDK
+# @desc: Find Swift declarations and enclosing availability
 set -euo pipefail
 
-if [ $# -lt 1 ]; then
+limit=${2-15}
+if [[ $# -lt 1 || $# -gt 2 || -z "$1" || ! "$limit" =~ ^[1-9][0-9]*$ ]]; then
   echo "usage: sdk-lookup.sh <regex> [max-results]" >&2
-  echo "  e.g. sdk-lookup.sh 'func defaultLaunchBehavior'" >&2
-  echo "       sdk-lookup.sh 'struct ManipulationComponent' 3" >&2
-  echo "       sdk-lookup.sh 'class [A-Za-z]+Provider' 40" >&2
+  echo "example: sdk-lookup.sh 'var highFrameRateTrackingEnabled' 3" >&2
   exit 2
 fi
 
-pattern=$1
-max_results=${2:-15}
-sdk_path=$(xcrun --sdk xros --show-sdk-path)
-sdk_version=$(xcrun --sdk xros --show-sdk-version)
-echo "visionOS SDK $sdk_version"
-
-# -L because the versioned SDK directory is a symlink
-find -L "$sdk_path/System/Library/Frameworks" "$sdk_path/System/Library/SubFrameworks" "$sdk_path/usr/lib/swift" \
-  -name 'arm64e-apple-xros.swiftinterface' -print0 2>/dev/null |
-  LOOKUP_PATTERN="$pattern" xargs -0 awk -v max_results="$max_results" '
+source "$(dirname "$0")/sdk.sh"
+roots=("$sdk/System/Library/Frameworks")
+for directory in "$sdk/System/Library/SubFrameworks" "$sdk/usr/lib/swift"; do
+  if [[ -d "$directory" ]]; then roots+=("$directory"); fi
+done
+export LC_ALL=C LOOKUP_PATTERN=$1
+find -L "${roots[@]}" -name 'arm64*-apple-xros.swiftinterface' -exec awk -v limit="$limit" '
     function tidy(line) {
       sub(/^[[:space:]]+/, "", line)
       gsub(/(SwiftUICore|SwiftUI|RealityFoundation|RealityKit|Swift|Foundation|Spatial|ARKit|CoreFoundation|_RealityKit_SwiftUI|_Concurrency)(::|\.)/, "", line)
@@ -28,26 +24,40 @@ find -L "$sdk_path/System/Library/Frameworks" "$sdk_path/System/Library/SubFrame
     }
     BEGIN { pattern = ENVIRON["LOOKUP_PATTERN"] }
     FNR == 1 {
-      pending = ""; scope = ""; scope_availability = ""
+      depth = 0
+      pending = ""
       module = FILENAME
       sub(/\.swiftmodule\/.*/, "", module)
       sub(/.*\//, "", module)
     }
-    # availability sits on its own line above the declaration it applies to
-    /^[[:space:]]*@available/ { pending = pending "    " tidy($0) "\n"; next }
-    /^[[:space:]]*(#if|#else|#endif|@[A-Za-z_.]+(\([^)]*\))?[[:space:]]*$)/ { next }
+    /^[[:space:]]*(#|$)/ { next }
     {
-      is_top_level = ($0 !~ /^[[:space:]]/)
-      if ($0 ~ pattern && found < max_results) {
-        found++
-        printf "\n[%s:%d]\n", module, FNR
-        if (!is_top_level && scope != "") printf "  in: %s\n%s", scope, scope_availability
-        printf "%s  %s\n", pending, tidy($0)
+      # Swift interfaces indent members of nested declarations.
+      indent = match($0, /[^ ]/) - 1
+      while (depth && levels[depth] >= indent) depth--
+      if (match($0, /@available\(/)) {
+        pending = pending "    " substr($0, RSTART) "\n"
+        next
       }
-      if (is_top_level && $0 ~ /(extension|struct|class|enum|protocol|actor) /) {
-        scope = tidy($0); scope_availability = pending
+      if ($0 ~ /^[[:space:]]*@[A-Za-z_.]+(\([^)]*\))?[[:space:]]*$/) next
+
+      if ($0 ~ pattern) {
+        printf "\n[%s:%d]\n", module, FNR
+        for (i = 1; i <= depth; i++) printf "  in: %s\n%s", scopes[i], availability[i]
+        printf "%s  %s\n", pending, tidy($0)
+        if (++found >= limit) exit
+      }
+      if ($0 ~ /(^| )(extension|struct|class|enum|protocol|actor) / && $0 ~ /\{ *$/) {
+        levels[++depth] = indent
+        scopes[depth] = tidy($0)
+        availability[depth] = pending
       }
       pending = ""
     }
-    END { if (!found) print "\nno match in this invocation (symbol may be absent from this SDK or Objective-C only)" }
-  ' | awk '/^no match/ { misses = misses $0 "\n"; next } NF { hits++ } { print } END { if (!hits) printf "%s", misses }'
+  ' {} + | awk -v limit="$limit" '
+    /^\[/ { hits++ }
+    hits <= limit { print }
+    END {
+      if (!hits) print "No Swift interface match. Check imported C or Objective-C headers and typecheck a minimal use."
+    }
+  '

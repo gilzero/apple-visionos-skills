@@ -1,109 +1,70 @@
 # apple-visionos-skills
 
-An agent skill for building, reviewing and porting Apple Vision Pro apps on visionOS 26 and 27. It works with any agent that reads the `SKILL.md` format, including Claude Code, Codex, Google Antigravity, Cursor and Gemini CLI.
+`visionos-specialist` helps coding agents build, debug and review native Apple Vision Pro apps. It targets **visionOS 27.3** with Swift 6 language mode. The examples were verified with the [visionOS 27.3 SDK in Xcode 27.3](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes).
 
 ## Install
 
-From GitHub:
+Install from GitHub with the Skills CLI.
 
 ```bash
-npx skills add gilzero/apple-visionos-skills
+bunx skills add gilzero/apple-visionos-skills
 ```
 
-From a local checkout:
+From a local checkout, run `bunx skills add "$PWD"`. To select agents without the interactive installer, use the following command.
 
 ```bash
-npx skills add /path/to/apple-visionos-skills
+bunx skills add gilzero/apple-visionos-skills --skill visionos-specialist -a claude-code codex antigravity -y
 ```
 
-The installer asks which agents to set up. To skip the prompts:
-
-```bash
-npx skills add gilzero/apple-visionos-skills --skill visionos-specialist -a claude-code codex antigravity -y
-```
-
-Add `-g` to install for your user account instead of the current project, and `-a '*'` to install for every agent the installer knows. `bunx skills` works the same way.
-
-The installer writes one copy to `.agents/skills/visionos-specialist`, which Codex, Antigravity, Cursor and Gemini CLI read directly, and links it into `.claude/skills` for Claude Code.
+Add `-g` for a user-wide installation or `-a '*'` to select all supported agents. The Markdown references work anywhere. The scripts require macOS and a selected stable Xcode with the visionOS 27.3 SDK or newer.
 
 ## Example prompts
 
-The skill loads by itself when a request touches visionOS, so there is no command to type. Prompts like these use it:
+- “Build a visionOS 27.3 app with a window, a 60 cm volume and a progressive immersive space. Handle cancellation and dismissal.”
+- “My scaled model ignores taps in RealityView. Check its collision shapes and local coordinate space.”
+- “Track a stylus alongside other apps on Vision Pro. Which permissions and privacy labels do I need if everything stays on-device?”
+- “Review my Vision Pro app for comfort, legibility and motion issues before release.”
+- “World anchor updates stop when hand tracking starts. Review my ARKit session lifecycle.”
+- “Check how the SwiftUI drag container overload differs from moving a RealityKit entity.”
 
-**Build**
+## Contents
 
-- "Scaffold a visionOS 26 app with a main window, a volume for a 3D model and a progressive immersive space, with a button that opens and closes the space."
-- "Add a toolbar ornament under this window and give the custom buttons a hover effect."
-- "Let people grab, rotate and resize this entity with their hands."
+The [entry point](skills/visionos-specialist/SKILL.md) routes each task to a focused reference.
 
-**Debug**
-
-- "My entity in a `RealityView` ignores taps. Find out why and fix it."
-- "World anchors disappear right after I add them. What is causing it?"
-- "Hand tracking works in the simulator build but returns nothing on device."
-
-**Review and design**
-
-- "Review `WorkoutPanel.swift` before I ship it on Vision Pro. List each problem with its severity."
-- "Check this design spec against Apple's visionOS guidelines and give the number each item breaks."
-
-**Port and release**
-
-- "This iPad app runs as a compatible app on Vision Pro. What do I change to make it native?"
-- "What does App Store Connect ask for that is specific to visionOS?"
-
-**Check an API**
-
-- "Is `glassEffect` available on visionOS? Check the SDK."
-- "Which visionOS version added `ManipulationComponent`, and what does my code need for visionOS 2 users?"
-
-## What the skill contains
-
-| Path | Purpose |
+| Reference | Topics |
 |---|---|
-| `skills/visionos-specialist/SKILL.md` | Choosing a window, volume or immersive space, the rules behind most visionOS bugs, and which reference to read |
-| `references/scenes.md` | Windows, volumes, immersive spaces, restoration, placement |
-| `references/spatial-ui.md` | Ornaments, glass, hover effects, Look to Scroll, 3D layout |
-| `references/realitykit.md` | `RealityView`, entities, input, attachments, materials, performance |
-| `references/arkit-and-input.md` | Data providers, hand tracking, accessories, permissions |
-| `references/design.md` | Apple's spatial design guidance with its numbers |
-| `references/porting-and-release.md` | Porting from iOS, simulator limits, App Store submission |
-| `references/whats-new.md` | Which API arrived in which visionOS version |
-| `references/review-checklist.md` | Ordered checklist and report format for code review |
-| `scripts/sdk-lookup.sh` | Find a declaration and its availability in the installed visionOS SDK |
-| `scripts/typecheck.sh` | Compile Swift files for visionOS without an Xcode project |
+| [Scenes](skills/visionos-specialist/references/scenes.md) | Launch, multi-scene setup, placement, restoration and immersive transitions |
+| [Spatial UI](skills/visionos-specialist/references/spatial-ui.md) | Ornaments, glass, hover, scrolling, layout and drag and drop |
+| [RealityKit](skills/visionos-specialist/references/realitykit.md) | Input, systems, attachments, materials, acoustics, splats and performance |
+| [ARKit and input](skills/visionos-specialist/references/arkit-and-input.md) | Providers, permissions, hand tracking, persistent anchors and accessories |
+| [Design](skills/visionos-specialist/references/design.md) | Interaction targets, typography, motion and comfort |
+| [Build and release](skills/visionos-specialist/references/build-and-release.md) | Native targets, simulator limits, privacy and App Store submission |
+| [Review checklist](skills/visionos-specialist/references/review-checklist.md) | Severity, evidence, impact and fixes |
 
-## Requirements
+## Check an API
 
-The reference files work anywhere. The two scripts need macOS with Xcode and the visionOS SDK.
-
-## How the content was checked
-
-- API names and signatures were read from the visionOS 27.3 SDK (Xcode 27.3) on 2026-12-24, and every code sample compiles against it.
-- Behaviour and design rules come from Apple's documentation, Human Interface Guidelines, release notes and WWDC25 and WWDC26 sessions.
-- One claim rests on a developer forum report: that `SpatialTrackingSession` world tracking conflicts with `WorldTrackingProvider`. The reference says so where it appears.
-- Nothing was run on a headset.
-
-## Evaluation
-
-`evals/` holds six test tasks, their input files and a grading script. Each task ran once with the skill and once without.
-
-| Round | With skill | Without skill |
-|---|---|---|
-| Basics: fix dead taps, scaffold an app, review a ported view | 23 of 23 | 23 of 23 |
-| Harder: runtime-only bugs, design and release review, visionOS 27 questions | 31 of 31 | 27 of 31 |
-
-To grade a set of runs:
+Run these from the repository root and substitute the Swift files you want to check.
 
 ```bash
-python3 evals/grade.py .eval-workspace/iteration-2
+skills/visionos-specialist/scripts/sdk.sh
+skills/visionos-specialist/scripts/sdk-lookup.sh 'var highFrameRateTrackingEnabled'
+skills/visionos-specialist/scripts/typecheck.sh /path/to/Feature.swift
 ```
 
-## Updating for a new SDK
+Lookup prints matching Swift declarations and their enclosing availability annotations. A miss can mean an imported C or Objective-C declaration. Both tools use the selected Xcode's visionOS SDK. The checker keeps the deployment target at 27.3 even with a newer SDK or a different shell setting. It compiles through Swift's intermediate representation to catch actor isolation errors and discards the compiler output.
 
-1. Run `scripts/sdk-lookup.sh` on the APIs a reference names and correct anything that moved.
-2. Recompile the code samples with `scripts/typecheck.sh`.
-3. Update the date and SDK version stated in `SKILL.md` and the reference headers.
+## Verification
+
+```bash
+bunx skills add "$PWD" --list
+uv run --python 3.12 evals/test_skill.py -v
+```
+
+The tests check discovery metadata, local links, SDK selection, Swift examples and grading rules. Swift blocks in each reference form a file in reading order. Typechecking does not exercise asset loading, hardware, authorization or rendering.
+
+The [six evaluation prompts](evals/evals.json) cover coding, diagnosis, design and release. Run `uv run --python 3.12 evals/grade.py .eval-workspace/<run-directory>` on a copy of a saved evaluation. The grader rewrites grading and assertion metadata in that directory. Compare runs made with the same prompts and rubric. Inspect runtime and review answers manually even when the automated checks pass.
+
+Sources include the installed SDK, Apple documentation, Human Interface Guidelines, release notes and WWDC sessions. Nothing has been verified on a physical Apple Vision Pro.
 
 ## Licence
 

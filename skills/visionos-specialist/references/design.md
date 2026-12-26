@@ -1,6 +1,6 @@
 # Designing for visionOS
 
-Rules and numbers from Apple's Human Interface Guidelines (Spatial layout, Eyes, Immersive experiences, Typography, Motion, Ornaments, Windows, Materials) and WWDC25 session 303, read on 2026-12-24. Apple words most of these as guidance ("aim to", "prefer", "in general"), so treat them as strong defaults and say so when you depart from one.
+Use Apple’s Human Interface Guidelines for [spatial layout](https://developer.apple.com/design/human-interface-guidelines/spatial-layout/), [eyes](https://developer.apple.com/design/human-interface-guidelines/eyes), [immersion](https://developer.apple.com/design/human-interface-guidelines/immersive-experiences), [typography](https://developer.apple.com/design/human-interface-guidelines/typography), motion, ornaments, windows and materials, alongside [WWDC25 session 303](https://developer.apple.com/videos/play/wwdc2025/303/). Apple words most of these as guidance ("aim to", "prefer", "in general"), so treat them as strong defaults and say so when you depart from one.
 
 ## Contents
 
@@ -16,7 +16,7 @@ Rules and numbers from Apple's Human Interface Guidelines (Spatial layout, Eyes,
 
 ## 1. How people point: eyes and hands
 
-People look at a target and pinch. Eyes make small involuntary movements, so targets need room, and the app never knows where the eyes are until the tap.
+People look at a target and pinch. Eyes make small involuntary movements, so targets need room, and the app receives the selected target without a raw gaze stream.
 
 - Give every interactive element a hover effect, including custom controls and selectable 3D objects. Without one, people cannot tell what will respond.
 - Hover can change appearance only. A design that needs gaze to trigger something cannot be built; ask for a tap.
@@ -28,7 +28,7 @@ People look at a target and pinch. Eyes make small involuntary movements, so tar
 ## 2. Sizes and spacing
 
 - Give each interactive element at least **60 points** of space. The visible control can be smaller, as long as the space allotted to it is 60 points.
-- Put the centres of regular buttons at least **60 points** apart, with **16 points** or more of space between them. Equivalently, keep a 16-point margin around each control's bounds.
+- Put the centres of regular buttons at least **60 points** apart, with **16 points** or more of space between them. For 44-point buttons a 16-point gap gives 60-point centre spacing.
 - Do not let controls overlap other interactive elements.
 - For 3D objects at fixed scale, 60 points is about 2.5 degrees of view, roughly 4.4 cm at one metre.
 
@@ -36,7 +36,7 @@ A point on visionOS is an angle. Windows use dynamic scale: they grow as they mo
 
 ## 3. Where to put things
 
-- Centre the important content in the field of view. The system does not tell apps what the field of view is.
+- Centre the important content in the field of view. Avoid assuming an exact viewing angle. ARKit’s configured field-of-view checks describe fit for a specified boundary.
 - Place content people read or use for a while **at least about one metre** away. Closer placement suits brief interactions only.
 - Do not anchor content to the head. Content that stays fixed in front of the eyes makes people feel stuck, more so when it covers passthrough. Anchor to the room or to a window.
 - Avoid layouts that make the eyes jump repeatedly across a wide area or between depths.

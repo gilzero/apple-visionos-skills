@@ -1,102 +1,60 @@
 ---
 name: visionos-specialist
-description: Build, review, debug and port apps for Apple Vision Pro on visionOS 26 and 27, with API names checked against the visionOS 27.3 SDK. Covers SwiftUI windows, volumes and immersive spaces, ornaments, glass and hover effects, 3D layout, RealityKit and RealityView, Reality Composer Pro, ARKit data providers, hand tracking, spatial accessories, Apple's spatial design guidelines, performance, and bringing iPhone or iPad apps to Vision Pro and the App Store. Use this whenever the work touches visionOS, Apple Vision Pro, xrOS, spatial computing, RealityKit, RealityView, ImmersiveSpace, volumetric windows, Model3D, ARKitSession, hand tracking, spatial accessories or a Reality Composer Pro package, and whenever someone asks why an entity will not respond to taps, how to place a window or volume, or how to make an existing app work in the headset, even if they never say "visionOS". Not for ARKit on iPhone or iPad (ARView, ARSCNView, ARSession), WebXR, Unity or Unreal projects, or ordinary SwiftUI with no spatial target.
+description: Build, debug and review native Apple Vision Pro apps targeting visionOS 27.3. Use for visionOS SwiftUI scenes, volumes, immersive spaces, spatial UI, RealityKit input and rendering, ARKit providers, spatial accessories, headset testing and App Store readiness. Use for visionOS SDK lookups and build errors. For generic SwiftUI, RealityKit or ARKit requests, check for a Vision Pro target first.
 ---
 
 # visionOS specialist
 
-visionOS changed a great deal in versions 26 and 27, after most training data was written. API names that look right from memory are often wrong, renamed or missing on this platform. `glassEffect`, the Liquid Glass modifier on iOS 26, is marked unavailable on visionOS, where the modifier is `glassBackgroundEffect`. So treat this skill and the installed SDK as the source of truth, and treat memory as a hint.
+Use **visionOS 27.3** as the minimum deployment target and Swift 6 language mode. Call available APIs directly. Keep checks for hardware support, permissions and tracking state.
 
-Everything in the reference files was checked on 2026-12-24 against the visionOS 27.3 SDK (Xcode 27.3) and Apple's documentation. Each file says where its facts came from.
+## Establish the context
 
-## Start by pinning down four facts
+- Check `XROS_DEPLOYMENT_TARGET`, the package platform or the XcodeGen spec. Update the native target at its source of truth. Report mismatches during review. Preserve higher deployment targets and other platforms' settings.
+- Decide whether the feature needs to hide other apps. A window or volume can coexist with them in Shared Space. Any immersive style, including `.mixed`, puts the app in a Full Space.
 
-Most wrong answers come from skipping these. Find them in the project before writing code; ask only if the project does not say.
-
-1. **Deployment target.** Read `XROS_DEPLOYMENT_TARGET` (or the `visionOS` platform in `Package.swift` or `project.yml`). An API from visionOS 26 or 27 needs `if #available(visionOS 26.0, *)` when the target is lower. [references/whats-new.md](references/whats-new.md) maps APIs to versions.
-2. **Installed SDK.** Run `xcrun --sdk xros --show-sdk-version`. If it is older than 27, the visionOS 27 APIs here will not compile.
-3. **Native or compatible.** A target built with the visionOS SDK is native. An iOS target running as "Designed for iPad" is a compatible app, with no volumes, immersive spaces or RealityKit content in 3D. See [references/porting-and-release.md](references/porting-and-release.md).
-4. **Which space the feature lives in.** This decides which APIs work at all (next section).
-
-## Choose the container before the code
-
-| Container | Declared as | Use for | What you can read |
-|---|---|---|---|
-| Window | `WindowGroup` or `Window` | 2D interfaces, the default | System gestures only |
-| Volume | `.windowStyle(.volumetric)` | Bounded 3D content shown beside other apps | System gestures, spatial accessories |
-| Immersive space, `.mixed` | `ImmersiveSpace` | Unbounded 3D content in the person's room | ARKit data, hand tracking |
-| Immersive space, `.progressive` or `.full` | `ImmersiveSpace` | Environments that replace the surroundings | ARKit data, hand tracking |
-
-Windows and volumes share the room with other apps (the Shared Space). Opening an immersive space hides other apps (a Full Space). ARKit data such as hand skeletons, planes and the scene mesh arrives only while an immersive space is open, because that is the point where the person has agreed to give one app their surroundings. Apple's guidance is to launch in a window or volume, or in `.mixed`, and let the person choose to go further.
-
-## Read the reference that matches the work
-
-Read only the files the task needs. Each is self-contained.
-
-| Task | Read |
+| Choose | For |
 |---|---|
-| Declaring scenes, opening and placing windows, volumes, immersive spaces, restoration, launch | [references/scenes.md](references/scenes.md) |
-| Ornaments, glass, hover effects, Look to Scroll, depth and 3D layout, `Model3D`, `manipulable` | [references/spatial-ui.md](references/spatial-ui.md) |
-| `RealityView`, entities, components, systems, gestures on entities, attachments, materials, Reality Composer Pro, physics, performance | [references/realitykit.md](references/realitykit.md) |
-| `ARKitSession`, hand tracking, anchors, scene mesh, object tracking, spatial accessories, game controllers, permissions | [references/arkit-and-input.md](references/arkit-and-input.md) |
-| Design decisions: sizes, spacing, type, depth, comfort, motion, immersion | [references/design.md](references/design.md) |
-| Porting from iOS or iPadOS, build errors, simulator limits, App Store submission | [references/porting-and-release.md](references/porting-and-release.md) |
-| Whether an API exists on a given visionOS version, or what replaced a deprecated one | [references/whats-new.md](references/whats-new.md) |
-| Reviewing or auditing existing visionOS code | [references/review-checklist.md](references/review-checklist.md) |
+| `WindowGroup` or a single `Window` | Conventional interfaces, navigation and controls |
+| `.windowStyle(.volumetric)` | Bounded 3D objects alongside other apps |
+| `ImmersiveSpace` with `.mixed` | Unbounded content in the room, hand skeletons or world tracking |
+| `.progressive` or `.full` | Environments that partly or fully replace the room |
 
-## Check any API you are not sure of
+## Read only the relevant references
 
-The scripts sit beside this file; resolve `scripts/` and `references/` relative to this file's folder, wherever the skill is installed. They need Xcode with the visionOS SDK.
+| Task | Reference |
+|---|---|
+| Scene setup, launch, restoration, placement and immersion | [Scenes](references/scenes.md) |
+| Glass, hover, ornaments, scrolling, 3D layout and drag and drop | [Spatial UI](references/spatial-ui.md) |
+| `RealityView`, taps, manipulation, attachments, assets, rendering and performance | [RealityKit](references/realitykit.md) |
+| Hands, spatial accessories, world anchors, permissions and tracking loss | [ARKit and input](references/arkit-and-input.md) |
+| Sizes, spacing, typography, comfort and motion | [Design](references/design.md) |
+| Native build settings, simulator limits and App Store submission | [Build and release](references/build-and-release.md) |
+| Reviewing an existing app | [Review checklist](references/review-checklist.md) |
 
-`scripts/sdk-lookup.sh` searches the Swift interfaces of the installed visionOS SDK and prints each matching declaration with its availability. It takes about a second.
+## Check the SDK and the result
 
-```bash
-scripts/sdk-lookup.sh 'func defaultLaunchBehavior'
-```
-
-```bash
-scripts/sdk-lookup.sh 'struct ManipulationComponent' 3
-```
-
-Use it before writing a call you have not seen in these references, and whenever a build fails with "has no member" or "cannot find in scope". A line reading `@available(visionOS, unavailable)` means the API exists on other platforms only. No match means the symbol is not in this SDK. This check is cheap and a hallucinated modifier costs a failed build, so prefer checking to guessing.
-
-`scripts/typecheck.sh` compiles Swift files against the visionOS SDK with no Xcode project, which is the quickest proof that a snippet or a single file is right:
+Resolve `scripts/` and `references/` from this file's directory. Select a stable Xcode. The scripts report its visionOS SDK version and check against the skill's deployment target. Pass absolute project paths when working from the skill directory.
 
 ```bash
-scripts/typecheck.sh Sources/GardenSpace.swift
+scripts/sdk.sh
+scripts/sdk-lookup.sh 'var highFrameRateTrackingEnabled'
+scripts/sdk-lookup.sh 'func draggable<Item>' 3
+scripts/typecheck.sh /path/to/GardenSpace.swift /path/to/GardenModel.swift
 ```
 
-```bash
-XROS_DEPLOYMENT_TARGET=2.0 scripts/typecheck.sh Sources/GardenSpace.swift
-```
+Check unfamiliar names, signatures and compiler errors with the lookup. Read the enclosing declarations too. `@available(visionOS, unavailable)` excludes a symbol. A newer SDK can expose APIs above the deployment target. Confirm availability with the compiler. A missing match is inconclusive. Imported C and Objective-C APIs, generated symbols and package code may be absent from Swift interfaces. Typecheck a minimal use or build the project. If the SDK is missing, use Apple's documentation and say what remains uncompiled.
 
-The second form reports every call that needs an `#available` check for that minimum version. It checks files in isolation, so a file that depends on other project types needs those files passed too, or a real `xcodebuild`.
+For a full app, [build the actual target](references/build-and-release.md) and inspect the built Info.plist when investigating scene or authorization failures.
 
-## Rules that prevent the usual failures
+## Frequent failure modes
 
-These account for most visionOS bugs. Each has a reason; knowing it lets you handle the cases this list does not name.
+- **Nothing opens.** Check the scene ID, launch role and `UIApplicationSceneManifest` → `UIApplicationSupportsMultipleScenes`. Await the immersive action, handle cancellation and errors, and synchronise state on dismissal. Suppress transient scenes at launch and disable their restoration.
+- **Taps miss a model.** Check the input target and its descendant collision shapes. Generate shapes in the correct local space and account for an off-centre mesh. Use `ManipulationComponent.configureEntity(_:)` for standard manipulation.
+- **The view stalls.** Load assets asynchronously. Keep `RealityView` updates idempotent. Reading `entity.observable` and writing the same value back in an update can produce a feedback loop.
+- **Tracking fails.** Check each provider separately. Spatial accessories work in Shared Space. World tracking needs a Full Space and has no permission prompt. Hand tracking needs both a Full Space and permission. Keep a usable fallback for unavailable hardware or denied access.
+- **A control depends on gaze.** The system renders hover privately. Use an explicit action for side effects.
+- **The interface feels uncomfortable.** Use glass and semantic text styles, allocate 60 points per interactive element, and anchor persistent content to a window or the room. Prefer metres for physical volumes and points for windows.
 
-- **An entity that should respond to a tap, drag or look needs both `InputTargetComponent` and `CollisionComponent`.** The system finds the target by casting against collision shapes, so an entity without a shape is invisible to input. This is the first thing to check when a gesture never fires. `ManipulationComponent.configureEntity(_:)` adds both for you.
-- **Load 3D assets with the async initialisers** (`try await Entity(named:in:)`). The synchronous ones block the main actor and stall the frame.
-- **Do not write to observed entity state inside a `RealityView` `update` closure.** From visionOS 26, reading `entity.observable` registers a SwiftUI dependency, so writing there re-runs the body and loops. Mutate in gesture handlers or a `System`.
-- **Hover effects cannot run your code.** The system draws them outside your process so that an app never learns where someone is looking. Anything that must happen needs a tap.
-- **ARKit data needs an open immersive space and the right `Info.plist` usage string**, and the person can refuse or revoke it. Always keep a path that works without it.
-- **Size volumes in metres and windows in points.** Volumes keep a fixed physical size; windows scale with distance so they look the same size from anywhere.
-- **Opt transient scenes out of restoration.** From visionOS 26 the system restores windows and volumes and can lock them to a room. A tool palette or login window that reappears alone on relaunch is a bug: use `.restorationBehavior(.disabled)` and `.defaultLaunchBehavior(.suppressed)`.
-- **Keep the standard glass window background**, and put controls for a window in an ornament or toolbar. Opaque windows block the room and feel heavy.
-- **Stay near Apple's rendering guidance**: about 250 draw calls and 250,000 triangles in the Shared Space, 500 and 500,000 in a Full Space. These are guidelines, and the headset renders at up to 120 Hz in two eyes, so overruns show up as discomfort.
-- **Do not fix content to the person's head.** Anchor it in the room or to a window. Head-locked content makes people feel confined.
+Report what compiled, what ran, and what still needs a headset. For reviews, lead with actionable findings and give file and line, user impact, evidence and a concrete fix. Distinguish documented behaviour from unverified runtime hypotheses.
 
-## Build, then say what was and was not checked
-
-Build for the simulator to prove the code compiles:
-
-```bash
-xcodebuild -scheme <Scheme> -destination 'platform=visionOS Simulator,name=Apple Vision Pro' build
-```
-
-Trust `xcodebuild` over editor diagnostics when they disagree. The simulator cannot show everything, so do not report these as verified from a simulator run: gaze-driven hover effects, hand tracking and custom hand gestures, world sensing against a real room, object and accessory tracking, breakthrough effects, Gaussian splats, and real performance or thermal behaviour. Name what still needs a device when you hand the work back.
-
-## When reviewing code
-
-Follow [references/review-checklist.md](references/review-checklist.md) and report each finding with its file and line, what will go wrong for the person using the app, and the corrected code. Lead with the problems that break input, crash, or fail App Review, and leave style for last.
+Baseline checked against the [visionOS 27.3 release](https://developer.apple.com/news/releases/release-20261214c/) and [Xcode 27.3 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-27_3-release-notes). The references distinguish SDK declarations, documented behaviour and device-only checks.
